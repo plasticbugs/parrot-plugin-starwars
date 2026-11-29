@@ -32,6 +32,6 @@ holders are these.
 The zip reader in `src/swzip.c` follows RFC 1951 and the method of
 zlib's `contrib/puff` by Mark Adler (zlib license). It was written afresh.
 
-Star Wars is a trademark of Lucasfilm Ltd. The game is Atari's, 1983. This plugin contains none of the game.
+Star Wars is a trademark of its owner. This plugin isn't made or approved by them. It contains none of the game.
 
 The 8x8 screen font's letter shapes come from the 1982 arcade game Mr. Do!

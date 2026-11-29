@@ -53,7 +53,7 @@ You can find MAME at https://www.mamedev.org. The zip reader follows Mark Adler'
 
 The plugin itself is by Parrot Cart, and it's free. Its source is in this repository, https://github.com/plasticbugs/parrot-plugin-starwars.
 
-Star Wars is a trademark of Lucasfilm Ltd. Parrot Cart isn't connected with them. This plugin doesn't include any game ROMs.
+Star Wars is a trademark of its owner. This plugin isn't made or approved by them. It doesn't include any game ROMs.
 
 ## Build it yourself
 
