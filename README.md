@@ -49,7 +49,7 @@ Parts of this plugin are ports of MAME's code, or were checked against it. That 
 - Nathan Woods, for the 6809 CPU.
 - Brad Oliver, Eric Smith and Juergen Buchmueller, for the POKEY sound chip.
 
-You can find MAME at https://www.mamedev.org. The zip reader follows Mark Adler's puff, from zlib. USB support comes from TinyUSB by Ha Thach, under the MIT license.
+You can find MAME at https://www.mamedev.org. The zip reader follows Mark Adler's puff, from zlib. USB support comes from TinyUSB by Ha Thach, under the MIT license. The Xbox pad support is ported from OGX-Mini by wiredOpposite, OpenStickCommunity, Jason Skuby and Ryan Wendland, under the MIT license.
 
 The plugin itself is by Parrot Cart, and it's free. Its source is in this repository, https://github.com/plasticbugs/parrot-plugin-starwars.
 
