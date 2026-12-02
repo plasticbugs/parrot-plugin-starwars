@@ -54,7 +54,8 @@ in CMakeLists.txt sets SOURCE_DATE_EPOCH for that. Another GCC makes a
 different file. It may work, but it won't match the release.
 
 To try it, copy `build/STARWARS.CVP` into `/PLUGINS` on the card, and the ROMs
-from MAME's `starwars` set in `/STARWARS`. Then start it from the cart's menu.
+from MAME's `starwars` set in `/ARCADE` (or anywhere the menu is shown them,
+cart firmware 1.11). Then start it from the cart's menu.
 RESET on the console goes back to the menu.
 
 ## Releases

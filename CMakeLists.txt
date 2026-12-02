@@ -1,9 +1,9 @@
 # Star Wars (STARWARS.CVP): Atari's 1983 Star Wars arcade game on the
 # ColecoVision. The cart runs the arcade board (two 6809s, the matrix
 # processor, the vector generator, POKEYs, TMS5220: src/sw.c) from the
-# user's own ROMs on the card (/STARWARS), and swcv sends the vector
-# picture and the sound to the console as the Game Boy kernel's lists.
-# RESET goes back to the menu.
+# user's own ROMs on the card (NEEDS /ARCADE/starwars.zip), and swcv sends
+# the vector picture and the sound to the console as the Game Boy kernel's
+# lists. RESET goes back to the menu.
 #
 #   cmake -B build -G Ninja -DPICO_SDK_PATH=$HOME/pico-sdk
 #   ninja -C build                      -> build/STARWARS.CVP
@@ -54,5 +54,5 @@ endforeach()
 set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(starwars 0)
 pico_enable_stdio_uart(starwars 0)
-cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.13 BY "Parrot Cart"
-              HOME /STARWARS USES usb-host ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)
+cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.14 BY "Parrot Cart"
+              NEEDS /ARCADE/starwars.zip USES usb-host ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)

@@ -5,7 +5,7 @@ This plugin plays Atari's 1983 Star Wars arcade game on the ColecoVision. It nee
 ## Setup
 
 1. Copy `STARWARS.CVP` into the `/PLUGINS` folder on the card.
-2. Put the ROMs from MAME's `starwars` set in a folder named `/STARWARS`. You can copy the 13 files loose, or copy `starwars.zip` as it is. You can also put the zip in the card's top folder as `/STARWARS.ZIP`.
+2. Put the ROMs from MAME's `starwars` set anywhere on the card, as `starwars.zip` or as its 13 loose files. The cart looks for `/ARCADE/starwars.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. Cart firmware older than 1.11 looks only in `/ARCADE` and `/STARWARS`, and at `/STARWARS.ZIP`.
 3. Start Star Wars from the Plugins page in the menu.
 
 The files can have any names, because the plugin knows each ROM by its size and contents. If a ROM is missing, the screen names it. Only MAME's `starwars` set works, not the older `starwars1` or `starwarso` sets.
@@ -36,7 +36,7 @@ About five seconds after the game starts, the stick does nothing for three secon
 
 ## Saves
 
-High scores and the game's settings are saved in `/STARWARS/STARWARS.NV` when you press RESET. Press RESET before you turn the console off, or new high scores are lost.
+High scores and the game's settings are saved in `starwars.nv`, in the same folder as the set, when you press RESET. Press RESET before you turn the console off, or new high scores are lost. Versions before 0.1.14 kept them in `/STARWARS/STARWARS.NV`, which is the same file while the set is in `/STARWARS`. If you move the set, move that file with it as `starwars.nv`.
 
 ## Credits
 

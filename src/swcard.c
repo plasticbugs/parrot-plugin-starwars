@@ -7,6 +7,7 @@
 #define MAX_FILES 48
 
 static uint8_t sec[512];            // (not on the stack: the plugin's is 2K)
+static char where[256];             // the folder the set's first ROM came from ("/": the top)
 
 #ifndef SW_ESB
 static bool read_file(fs_t *fs, const fs_file_t *f, uint8_t *buf, uint32_t n, void (*tick)(void)) {
@@ -120,38 +121,77 @@ static void take(fs_t *fs, const fs_file_t *f, uint8_t *buf, uint32_t max, void 
 
 #endif
 
+// f, a file in folder
+static void take_in(fs_t *fs, const char *folder, const fs_file_t *f, uint8_t *buf, uint32_t max, void (*tick)(void),
+                    uint32_t *found) {
+    const uint32_t was = *found;
+    take(fs, f, buf, max, tick, found);
+    if (!was && *found && strlen(folder) < sizeof where) strcpy(where, folder);
+}
+
+// every file in folder but the one whose first cluster is skip (0: none)
 #ifdef SW_ESB
 // (each file as the listing comes to it: a listing keeps its own place
 // through a file's reads, fsro.h, and there is no RAM for a list of them)
-uint32_t swcard_load_roms(fs_t *fs, uint8_t *buf, uint32_t max, void (*tick)(void)) {
+static void take_folder(fs_t *fs, const char *folder, uint32_t skip, uint8_t *buf, uint32_t max, void (*tick)(void),
+                        uint32_t *found) {
     static fs_dir_t dir;                // (too big for the stack)
-    uint32_t found = 0;
     fs_file_t e;
-    if (fs_dir_open_path(fs, &dir, SWCARD_HOME) == FS_OK)
-        while (found != SWROMS_ALL && fs_dir_next(fs, &dir, &e) == 1) take(fs, &e, buf, max, tick, &found);
-    if (found != SWROMS_ALL && fs_find(fs, SWCARD_ZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
-    return found;
+    if (*found != SWROMS_ALL && fs_dir_open_path(fs, &dir, folder) == FS_OK)
+        while (*found != SWROMS_ALL && fs_dir_next(fs, &dir, &e) == 1)
+            if (!skip || e.first_clus != skip) take_in(fs, folder, &e, buf, max, tick, found);
 }
 #else
-uint32_t swcard_load_roms(fs_t *fs, uint8_t *buf, uint32_t max, void (*tick)(void)) {
+static void take_folder(fs_t *fs, const char *folder, uint32_t skip, uint8_t *buf, uint32_t max, void (*tick)(void),
+                        uint32_t *found) {
     static fs_dir_t dir;                // (too big for the stack)
     static fs_file_t files[MAX_FILES];
-    uint32_t found = 0;
     int n = 0;
     fs_file_t e;
-    if (fs_dir_open_path(fs, &dir, SWCARD_HOME) == FS_OK)       // the folder's listing first: reading a file moves fsro's map
+    if (*found != SWROMS_ALL && fs_dir_open_path(fs, &dir, folder) == FS_OK)  // the folder's listing first: reading a file moves fsro's map
         while (n < MAX_FILES && fs_dir_next(fs, &dir, &e) == 1)
-            if (!e.is_dir && e.size <= max && swroms_size_ok((uint32_t)e.size)) files[n++] = e;
-    for (int i = 0; i < n && found != SWROMS_ALL; i++) take(fs, &files[i], buf, max, tick, &found);
-    if (found != SWROMS_ALL && fs_find(fs, SWCARD_ZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
-    return found;
+            if (!e.is_dir && e.size <= max && swroms_size_ok((uint32_t)e.size) && (!skip || e.first_clus != skip))
+                files[n++] = e;
+    for (int i = 0; i < n && *found != SWROMS_ALL; i++) take_in(fs, folder, &files[i], buf, max, tick, found);
 }
 #endif
+
+uint32_t swcard_load_here(fs_t *fs, const char *path, const fs_file_t *f, uint32_t found, uint8_t *buf, uint32_t max,
+                          void (*tick)(void)) {
+    static char folder[256];
+    const char *slash = strrchr(path, '/');
+    const size_t len = slash ? (size_t)(slash - path) : 0;
+    if (len >= sizeof folder) return found;
+    memcpy(folder, path, len);
+    folder[len] = 0;
+    if (!len) strcpy(folder, "/");
+    take_in(fs, folder, f, buf, max, tick, &found);
+    if (slash) take_folder(fs, folder, f->first_clus, buf, max, tick, &found);
+    return found;
+}
+
+uint32_t swcard_load_roms(fs_t *fs, uint32_t found, uint8_t *buf, uint32_t max, void (*tick)(void)) {
+    fs_file_t e;
+    take_folder(fs, SWCARD_HOME, 0, buf, max, tick, &found);
+    if (found != SWROMS_ALL && fs_find(fs, SWCARD_ZIP, &e) == FS_OK) take_in(fs, "/", &e, buf, max, tick, &found);
+    return found;
+}
+
+// where/SWCARD_NV
+static const char *nv_path(void) {
+    static char p[sizeof where + sizeof SWCARD_NV];
+    size_t n = strlen(where);
+    if (n == 1) n = 0;                  // the top folder: "/" and the name
+    memcpy(p, where, n);
+    p[n] = '/';
+    memcpy(p + n + 1, SWCARD_NV, sizeof SWCARD_NV);
+    return p;
+}
 
 bool swcard_nv_load(fs_t *fs, uint8_t *opts) {
     fs_file_t f;
     uint32_t magic;
-    if (fs_find(fs, SWCARD_HOME "/" SWCARD_NV, &f) != FS_OK || f.is_dir || f.size < 512 || fs_open(fs, &f) != FS_OK) return false;
+    if (!where[0] || fs_find(fs, nv_path(), &f) != FS_OK || f.is_dir || f.size < 512 || fs_open(fs, &f) != FS_OK) return false;
     uint32_t lba = fs_lba(fs, 0);
     if (!lba || !fs->read(lba, sec)) return false;
     memcpy(&magic, sec, 4);
@@ -170,7 +210,7 @@ bool swcard_nv_save(fs_t *fs, const uint8_t *opts) {
     fs_file_t f;
     bool made;
     uint32_t magic = NV_MAGIC;
-    if (fs_create(fs, SWCARD_HOME, name, n, 512, &f, &made) != FS_OK || fs_open(fs, &f) != FS_OK) return false;
+    if (!where[0] || fs_create(fs, where, name, n, 512, &f, &made) != FS_OK || fs_open(fs, &f) != FS_OK) return false;
     memset(sec, 0, sizeof sec);
     memcpy(sec, &magic, 4);
     memcpy(sec + 4, sw_nvram(), 256);

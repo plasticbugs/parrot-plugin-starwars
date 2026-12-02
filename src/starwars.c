@@ -8,10 +8,13 @@
 //           of both 6809s, the vector generator's newest picture drawn and
 //           what changed of it, the sound, as the next list
 //
-// The ROMs (MAME's "starwars" set) are read from the card's /STARWARS
-// folder, loose or zipped, or from /STARWARS.ZIP, each known by its size
-// and CRC-32. The game's high scores and settings (its X2212) are kept in
-// /STARWARS/STARWARS.NV, with the yoke's way up as it was left.
+// The ROMs (MAME's "starwars" set: NEEDS /ARCADE/starwars.zip) are read
+// from the file the menu found (firmware 1.11), then the rest of its
+// folder; under an older menu from /ARCADE/starwars.zip and its folder,
+// then the card's /STARWARS folder, loose or zipped, or /STARWARS.ZIP;
+// each known by its size and CRC-32. The game's high scores and settings
+// (its X2212) are kept in starwars.nv beside the set (esb.nv for The
+// Empire Strikes Back), with the yoke's way up as it was left.
 //
 // The picture is in colour, and up on the stick aims down (a flight
 // stick's way), unless the option button turns that round.
@@ -44,18 +47,20 @@
 #define DRAW_BY_US  10500           // a new picture is drawn only if the board's frame was done by now
 #define FILE_MAX    0xE000          // the largest file looked at (a zip of the set is 46K)
 // SW_ESB: the same plugin as The Empire Strikes Back (../esb/CMakeLists.txt),
-// from MAME's "esb" set in /ESB
+// from MAME's "esb" set (NEEDS /ARCADE/esb.zip)
 #ifdef SW_ESB
 #define GAME        "Empire"        // in the menu's notes
 #define TITLE       "THE EMPIRE"
 #define TITLE2      "STRIKES BACK"
 #define TAG         "ESB"
-#define ROMS_HINT   "PUT MAME'S ESB ROMS, OR", "ESB.ZIP, IN " SWCARD_HOME
+#define ROMS_HINT   "PUT MAME'S ESB.ZIP", "IN /ARCADE ON THE CARD"
+#define WRONG_SET   "THAT ISN'T THE ESB SET", "PICK IT AGAIN NEXT TIME"
 #else
 #define GAME        "Star Wars"
 #define TITLE       "STAR WARS"
 #define TAG         "SW"
-#define ROMS_HINT   "PUT MAME'S STARWARS ROMS, OR", "STARWARS.ZIP, IN " SWCARD_HOME
+#define ROMS_HINT   "PUT MAME'S STARWARS.ZIP", "IN /ARCADE ON THE CARD"
+#define WRONG_SET   "THAT ISN'T THE STAR WARS SET", "PICK IT AGAIN NEXT TIME"
 #endif
 
 static swcv_t enc;
@@ -161,7 +166,7 @@ static void card_tick(void) {
 // stored any since they were read
 static swpad_t pad_state;
 static bool opts_changed;
-// opts[2] in STARWARS.NV: 2 from 0.1.1 on, where colour is always on and
+// opts[2] in SWCARD_NV: 2 from 0.1.1 on, where colour is always on and
 // invert starts on; a file from 0.1.0 keeps its scores but not its choices
 #define OPTS_FORMAT 2
 
@@ -276,7 +281,7 @@ int main(void) {
     swcv_init(&enc);
     swcv_set_colour(&enc, true);            // always in colour
     pad_state.invert = true;                // up aims down, until the option button
-    message("LOOKING FOR THE ROMS", "IN " SWCARD_HOME " ON THE CARD", NULL, NULL);
+    message("LOOKING FOR THE ROMS", "ON THE CARD", NULL, NULL);
     serve_for(OPEN_US);
 
     if (!cvsd_card_in() || !cvsd_init()) fail(cvsd_card_in() ? "THE CARD DIDN'T ANSWER" : "NO CARD IN THE SLOT", NULL, NULL, GAME ": no card");
@@ -284,7 +289,16 @@ int main(void) {
     card_ok = true;
     cvd_stage(2);
     watchdog_enable(WATCHDOG_MS, true);
-    uint32_t found = swcard_load_roms(&fs, FILE_BUF, FILE_MAX, card_tick);
+    // The set where the menu found it (NEEDS), then the rest of its
+    // folder. From an older menu: CVPLUGIN_NEED0 and its folder, then
+    // where it was before.
+    fs_file_t f;
+    const char *path = cvsd_need(0, &f);
+    const bool menu = path != NULL;
+    if (!menu && fs_find(&fs, CVPLUGIN_NEED0, &f) == FS_OK && !f.is_dir) path = CVPLUGIN_NEED0;
+    uint32_t found = 0;
+    if (path) found = swcard_load_here(&fs, path, &f, found, FILE_BUF, FILE_MAX, card_tick);
+    if (!menu) found = swcard_load_roms(&fs, found, FILE_BUF, FILE_MAX, card_tick);
     cvd_stage(3);
     if (found != SWROMS_ALL) {
         int missing = 0;
@@ -306,6 +320,10 @@ int main(void) {
 #else
         snprintf(note, sizeof note, "Star Wars: %d of 13 ROMs missing", missing);
 #endif
+        if (menu) {                         // the set the menu gave: it asks for another next time
+            cvsd_need_bad(0);
+            fail(WRONG_SET, l2, note);
+        }
         fail(ROMS_HINT, l2, note);
     }
     sw_init();
