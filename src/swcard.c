@@ -177,6 +177,8 @@ uint32_t swcard_load_roms(fs_t *fs, uint32_t found, uint8_t *buf, uint32_t max, 
     return found;
 }
 
+const char *swcard_folder(void) { return where; }
+
 // where/SWCARD_NV
 static const char *nv_path(void) {
     static char p[sizeof where + sizeof SWCARD_NV];

@@ -34,11 +34,17 @@ set(BUILD_EPOCH 1795262400)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-set(OURS src/starwars.c src/swcard.c src/swroms.c src/swzip.c src/sw.c src/swcv.c src/tms5220.c)
-set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+# the kit's lib/ (lib/dips: the settings page), copied here
+set(PARROTCART_DIR ${CMAKE_CURRENT_LIST_DIR})
 
-add_executable(starwars ${OURS} ${PARROTCART_SDK}/midihello/vdp.c)
-target_include_directories(starwars PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src ${PARROTCART_SDK}/midihello)
+set(OURS src/starwars.c src/swcard.c src/swroms.c src/swzip.c src/sw.c src/swcv.c src/tms5220.c src/swopts.c)
+set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+# (the settings' X2212 code runs at the start and on the page: built for size)
+set_source_files_properties(src/swopts.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Os")
+
+add_executable(starwars ${OURS} ${PARROTCART_SDK}/midihello/vdp.c
+               ${PARROTCART_DIR}/lib/dips/dips.c ${PARROTCART_DIR}/lib/dips/dipscard.c)
+target_include_directories(starwars PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src ${PARROTCART_SDK}/midihello ${PARROTCART_DIR}/lib)
 target_compile_definitions(starwars PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0)
 cvframes_use(starwars)
 cvframes_serve2(starwars)   # core 1's bus loop acts on two samples of the pins that agree (sdk/cvfserve.S)
@@ -54,5 +60,5 @@ endforeach()
 set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(starwars 0)
 pico_enable_stdio_uart(starwars 0)
-cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.14 BY "Parrot Cart"
-              NEEDS /ARCADE/starwars.zip USES usb-host ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)
+cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.15 BY "Parrot Cart"
+              NEEDS /ARCADE/starwars.zip USES usb-host dips ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)

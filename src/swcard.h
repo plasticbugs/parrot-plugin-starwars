@@ -46,3 +46,6 @@ uint32_t swcard_load_roms(fs_t *fs, uint32_t found, uint8_t *buf, uint32_t max, 
 bool swcard_nv_load(fs_t *fs, uint8_t *opts);
 // both to the file, made if it isn't there (fs needs its writer)
 bool swcard_nv_save(fs_t *fs, const uint8_t *opts);
+// the set's folder, where SWCARD_NV goes (and the settings page's file):
+// the folder the set's first ROM came from, "/" the top ("": none found)
+const char *swcard_folder(void);

@@ -19,11 +19,17 @@
 // The picture is in colour, and up on the stick aims down (a flight
 // stick's way), unless the option button turns that round.
 //
-// Controls (../swpad.h): the yoke is a USB pad's left stick, or the
+// Controls (swpad.h): the yoke is a USB pad's left stick, or the
 // controller's joystick; fire is any face button or trigger, or either fire
-// button; coin is - or keypad 1, start + or keypad 2. The option button,
-// keypad 0 or the right stick's click (or capture): up and down the other
-// way round.
+// button; coin is - or keypad * or #, start + or keypad 1. The option
+// button, keypad 0 or the right stick's click (or capture): up and down the
+// other way round.
+//
+// Keypad 3 (or a USB pad's Home) opens the settings page: the board's DIP
+// switches by MAME's names (lib/dips, starwars_dips.h), kept in
+// starwars.dip next to the set. The game takes its options from its own
+// copy of the switches in the X2212 (swopts.h), so the page's go there too,
+// and a change starts the board again (the high scores kept).
 #include <stdio.h>
 #include <string.h>
 
@@ -40,6 +46,11 @@
 #include "swcv.h"
 #include "swpad.h"
 #include "swcard.h"
+#ifndef SW_ESB
+#include "dips/dipscard.h"
+#include "starwars_dips.h"
+#include "swopts.h"
+#endif
 
 #define OPEN_US     20000           // serve the console this long before the card's (blocking) start
 #define WATCHDOG_MS 4000            // a hang reboots into the menu
@@ -87,6 +98,11 @@ static union {
 } big __attribute__((aligned(4)));
 #define CANVAS      big.canvas
 #define FILE_BUF    big.file
+// The settings page's sector for starwars.dip: past the canvas, in the
+// file's room, which no one uses then (at the start the ROMs are in; on
+// the page the board is stopped and the page is on the canvas)
+#define SECTOR      (big.file + sizeof(canvas_t))
+_Static_assert(sizeof(canvas_t) % 4 == 0 && sizeof(canvas_t) + 512 <= FILE_MAX, "the sector fits after the canvas");
 #endif
 
 // ---- the console, a list a TV frame ------------------------------------------------
@@ -166,12 +182,13 @@ static void card_tick(void) {
 // stored any since they were read
 static swpad_t pad_state;
 static bool opts_changed;
+static bool nv_set;                         // the settings page's switches went into the X2212
 // opts[2] in SWCARD_NV: 2 from 0.1.1 on, where colour is always on and
 // invert starts on; a file from 0.1.0 keeps its scores but not its choices
 #define OPTS_FORMAT 2
 
 static void going_back(void) {
-    if (!card_ok || (!sw_nvram_dirty() && !opts_changed)) return;
+    if (!card_ok || (!sw_nvram_dirty() && !opts_changed && !nv_set)) return;
     const uint8_t opts[SWCARD_OPTS] = {enc.colour, pad_state.invert, OPTS_FORMAT, 0};
     watchdog_update();
     fs_set_writer(&fs, cvsd_write);
@@ -188,12 +205,42 @@ static uint32_t put_offs;                   // pictures put off (the note)
 #endif
 static int16_t speech[SW_SPEECH_MAX];
 
-static void game_frame(uint32_t elapsed) {
-    uint32_t t0 = time_us_32();
-    uint8_t joy, fire, key;
-    cvf_input(&joy, &fire, &key);
+// the controller and a USB pad, once a list
+typedef struct {
+    uint8_t joy, fire, key;                 // cvf_input()'s
+    bool have;                              // a USB pad, g
     gamepad_t g;
-    bool have = cvpad_get(0, &g);
+} controls_t;
+// the settings page has just closed: nothing to the game till all is let
+// go (the page closes when fire or 3 is let go, but keypad 0, the stick or
+// a pad's button may still be held from it, and 0 swaps up and down)
+static bool hold_off;
+
+// the controls, and the settings page's keys from them (dips_keys(): the
+// stick, the pad's d-pad or left stick; fire; keypad 3 or Home; keypad 0)
+static unsigned controls(controls_t *c) {
+    cvf_input(&c->joy, &c->fire, &c->key);
+    c->have = cvpad_get(0, &c->g);
+#ifdef SW_ESB
+    return 0;
+#else
+    const uint32_t b = c->have ? c->g.buttons : 0;
+    const int ax = c->have ? swpad_axis(c->g.lx) : 0, ay = c->have ? swpad_axis(c->g.ly) : 0;
+    const bool up = !(c->joy & 1) || (b & GP_UP) || ay > 63, down = !(c->joy & 4) || (b & GP_DOWN) || ay < -63,
+               left = !(c->joy & 8) || (b & GP_LEFT) || ax < -63, right = !(c->joy & 2) || (b & GP_RIGHT) || ax > 63,
+               fire = (c->fire & 3) != 3 || (b & (GP_SOUTH | GP_EAST | GP_WEST | GP_NORTH | GP_L | GP_R | GP_ZL | GP_ZR));
+    const int k = c->key == SWKEY_3 ? 3 : c->key == SWKEY_0 ? 0 : -1;
+    return dips_keys(up, down, left, right, fire, k, -1, b & GP_HOME);
+#endif
+}
+
+static void game_frame(uint32_t elapsed, controls_t c, unsigned keys) {
+    uint32_t t0 = time_us_32();
+    if (hold_off && !keys && c.key == SWKEY_NONE && !(c.have && c.g.buttons)) hold_off = false;
+    if (hold_off) c = (controls_t){.joy = 0xff, .fire = 0xff, .key = SWKEY_NONE};
+    const uint8_t joy = c.joy, fire = c.fire, key = c.key;
+    const bool have = c.have;
+    const gamepad_t g = c.g;
     bool flip = key == SWKEY_0 && last_key != SWKEY_0;     // the option button: up and down
     last_key = key;
     if (have) {
@@ -242,6 +289,95 @@ static void game_frame(uint32_t elapsed) {
     uint32_t us = time_us_32() - t0;
     if (us > us_max) us_max = us;
 }
+
+#ifndef SW_ESB
+// ---- the settings page (lib/dips's dips_frame()) ------------------------------------------
+// The board stops while it's up. The page is drawn on a message's canvas,
+// and its lists are a message's: no sound.
+static dips_t dips;                         // the page, and the switches it sets
+
+static void page_open(void *ctx) {
+    (void)ctx;
+    canvas_init(&CANVAS);
+}
+
+static void page_text(void *ctx, int col, int row, const char *s, uint8_t colour) {
+    (void)ctx;
+    canvas_fill(&CANVAS, col * 8, row * 8, (int)strlen(s) * 8, 8, C_BLACK);
+    canvas_text(&CANVAS, col * 8, row * 8, s, colour, 1);
+}
+
+static void page_list(void *ctx) {
+    static const sw_pokeys_t quiet;
+    (void)ctx;
+    if (dips.dirty) {
+        dips_draw(&dips, page_text, NULL);
+        swcv_canvas(&enc, &CANVAS.px[0][0]);
+    }
+    swcv_sound(&enc, &quiet, NULL, 0, false);
+    send();
+}
+
+// the page's switches into the board's ports and into both of the X2212's
+// copies (swopts.h), where the game reads them
+static void set_switches(void) {
+    uint8_t d0, d1;
+    sw_switches(&d0, &d1);
+    d0 = dips_port(&dips, 0, d0);
+    d1 = dips_port(&dips, 1, d1);
+    sw_set_switches(d0, d1);
+    if (swopts_put(sw_nvram(), d0, d1)) nv_set = true;      // (starwars.nv saved with them on the way back)
+}
+
+// The page closed. Changed (starwars.dip written already): the switches
+// into the board and the X2212, and the board at power on again with its
+// X2212, whose recall brings them to the game; the screen black till its
+// first picture, and the yoke's range found again after the self-test, as
+// at the start. Not changed: the board carries on, its picture drawn over
+// the page.
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        if (!dips.saved) cvf_note(GAME ": settings not saved");
+        set_switches();
+        sw_reset();
+        seen_pic = cyc_frac = 0;
+        pad_state = (swpad_t){.invert = pad_state.invert};
+        swcv_vectors(&enc, NULL, 0);        // black, till the game's first picture
+    } else {
+        const sw_vec_t *v;
+        int nv;
+        sw_picture(&v, &nv);
+        swcv_vectors(&enc, v, nv);
+    }
+    hold_off = true;
+    seen_frames = cvf_frames();             // the late count from here
+}
+
+static const dips_calls_t page_calls = {page_open, page_list, page_back};
+
+// At the start, with the X2212 read and before the board runs: a good
+// starwars.dip's switches into the board and the X2212; without one (or
+// the menu's empty one) the page shows the X2212's own copy, or MAME's
+// defaults where it has none (the game would seed it from those).
+static void settings_start(void) {
+    dips_init(&dips, &starwars_dips);
+    if (dips_load(&dips, &fs, swcard_folder(), SECTOR)) {
+        set_switches();
+        sw_nvram_recall();
+    } else {
+        uint8_t d[2];
+        if (swopts_get(sw_nvram(), &d[0], &d[1])) {
+            for (int p = 0; p < 2; p++) dips.port[p] = (uint8_t)((dips.port[p] & ~starwars_dips.shown[p]) | (d[p] & starwars_dips.shown[p]));
+            memcpy(dips.edit, dips.port, sizeof dips.edit);
+        }
+        uint8_t d0, d1;
+        sw_switches(&d0, &d1);
+        sw_set_switches(dips_port(&dips, 0, d0), dips_port(&dips, 1, d1));
+    }
+    fs_set_writer(&fs, cvsd_write);         // (for the page's dips_save())
+}
+#endif
 
 // the menu's bottom line, should RESET come: the game's pictures a second,
 // TV frames the cart was late for, its slowest frame
@@ -331,6 +467,9 @@ int main(void) {
     if (swcard_nv_load(&fs, opts)) {        // the scores, and how it was last played
         if (opts[2] == OPTS_FORMAT) pad_state.invert = opts[1] != 0;
     }
+#ifndef SW_ESB
+    settings_start();
+#endif
     cvf_on_exit(going_back);
     cvd_stage(4);
     cvf_note(GAME);
@@ -338,8 +477,15 @@ int main(void) {
     for (;;) {
         uint32_t n = new_frames();
         if (!n) continue;
-        if (n > 1) late += n - 1;
-        game_frame(n);
+        controls_t c;
+        const unsigned keys = controls(&c);
+#ifndef SW_ESB
+        if (dips_frame(&dips, keys, &fs, swcard_folder(), SECTOR, &page_calls, NULL))
+#endif
+        {
+            if (n > 1) late += n - 1;
+            game_frame(n, c, keys);
+        }
         update_note();
     }
 }

@@ -102,8 +102,14 @@ typedef struct {
 
 void sw_load_set(const sw_roms_t *roms);  // a whole set to its places (tests)
 void sw_init(void);                       // once the ROMs are in their places; then sw_reset()
-void sw_reset(void);
+void sw_reset(void);                      // power on again: the X2212 kept, its EEPROM recalled
 void sw_inputs(const sw_inputs_t *in);
+// The DIP switches, as the game's ports read them (MAME's DSW0 and DSW1;
+// MAME's defaults until set). The game keeps a copy of both in its X2212
+// and takes its options from that copy, which the switches seed only when
+// it's bad (swopts.h); it reads Freeze from DSW0 as it runs.
+void sw_switches(uint8_t *dsw0, uint8_t *dsw1);
+void sw_set_switches(uint8_t dsw0, uint8_t dsw1);
 void sw_run(uint32_t cycles);             // both CPUs, cycles of the 1.512 MHz clock
 
 // The picture: a count that goes up when the generator has drawn a new one,

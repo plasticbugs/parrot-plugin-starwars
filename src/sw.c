@@ -1312,6 +1312,16 @@ void sw_inputs(const sw_inputs_t *in) {
     in1 = (uint8_t)(0x34 & ~((in->service ? 0x04 : 0) | (in->thumb_r ? 0x10 : 0) | (in->fire_l ? 0x20 : 0)));
 }
 
+void sw_switches(uint8_t *d0, uint8_t *d1) {
+    *d0 = dsw0;
+    *d1 = dsw1;
+}
+
+void sw_set_switches(uint8_t d0, uint8_t d1) {
+    dsw0 = d0;
+    dsw1 = d1;
+}
+
 void sw_reset(void) {
     memset(mm, 0, 0x3000);
     memset(mm + 0x4000, 0, 0x2000);

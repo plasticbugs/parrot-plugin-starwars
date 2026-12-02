@@ -36,6 +36,12 @@ authors).
 - `RELEASE_NOTES.md`: the notes for the next release.
 - `tools/ci/`: the CI's setup script, and `cvpinfo.py`, which reads a .CVP's
   header.
+- `lib/dips/`, `tools/mkdips.py`: the starter kit's settings page, copied in.
+  `src/starwars_dips.h` is mkdips.py's output for MAME's DIP switches. The
+  game reads its options from its copy of the switches in the X2212, so
+  `src/swopts.c` writes the page's there too (`src/swopts.h` has the layout).
+- `test/run.sh`: the plugin on the kit's model of the console, then MAME
+  (README's Tests).
 
 ## Build
 
