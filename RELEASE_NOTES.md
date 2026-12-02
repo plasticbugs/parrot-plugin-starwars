@@ -1,7 +1,8 @@
-Your MAME set can go anywhere on the card. The cart asks for it the first time if it isn't in `/ARCADE`, and remembers where it is (cart firmware 1.11).
+Changes since 0.1.11:
 
-Works with more USB pads: Xbox 360, Xbox One and Series pads, and the Logitech F310 in either mode. Fixes pads that were found but never sent their buttons.
+- Your MAME set can go anywhere on the card now. With cart firmware 1.11 or later, the cart looks for `/ARCADE/starwars.zip`, and if it isn't there it asks you to pick the set once and remembers where it is. With older firmware it looks only in `/ARCADE` and `/STARWARS`, and at `/STARWARS.ZIP`.
+- High scores and settings are now saved as `starwars.nv` next to the set. While the set stays in `/STARWARS`, that's the same file as the old `/STARWARS/STARWARS.NV`. If you move the set, move that file with it as `starwars.nv`.
+- More USB pads work: Xbox 360, Xbox One and Series pads, and the Logitech F310 in either mode. Pads that showed up but never sent their buttons work now too. The Xbox pad support is ported from OGX-Mini (MIT).
+- Fixes the full-screen flashes and most of the stray lines on consoles without the Super Game Module.
 
-Fixes the full-screen flashes and most of the stray lines on consoles without the Super Game Module.
-
-Source: https://github.com/plasticbugs/parrot-plugin-starwars/tree/v0.1.13
+Source: https://github.com/plasticbugs/parrot-plugin-starwars/tree/v0.1.14
