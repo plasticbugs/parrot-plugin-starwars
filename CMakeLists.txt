@@ -49,16 +49,8 @@ target_compile_definitions(starwars PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRI
 cvframes_use(starwars)
 cvframes_serve2(starwars)   # core 1's bus loop acts on two samples of the pins that agree (sdk/cvfserve.S)
 cvsd_use(starwars)
-cvpad_use(starwars)                         # USB game pads: the port is a host
-# The USB code at -Os: with the USB pad fix (TinyUSB's RP2 host driver polls
-# every interrupt endpoint in software, and the Xbox pads) the plugin no
-# longer fit below the launch block at -O3. Only core 0 runs it.
-file(GLOB_RECURSE usb_os ${PICO_TINYUSB_PATH}/src/*.c)
-foreach(f cvpad.c swpro.c hidpad.c xinput.c)
-    list(APPEND usb_os ${PARROTCART_SDK}/sdk/${f})
-endforeach()
-set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
+cvpad_use(starwars ONE_PAD)                 # USB game pads (one: a one-player game): the port is a host
 pico_enable_stdio_usb(starwars 0)
 pico_enable_stdio_uart(starwars 0)
-cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.15 BY "Parrot Cart"
+cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.16 BY "Parrot Cart"
               NEEDS /ARCADE/starwars.zip USES usb-host dips ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)
