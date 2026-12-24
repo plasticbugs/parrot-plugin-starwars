@@ -52,5 +52,5 @@ cvsd_use(starwars)
 cvpad_use(starwars ONE_PAD)                 # USB game pads (one: a one-player game): the port is a host
 pico_enable_stdio_usb(starwars 0)
 pico_enable_stdio_uart(starwars 0)
-cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.16 BY "Parrot Cart"
+cvcart_plugin(starwars ID parrotcart.starwars NAME "Star Wars" VERSION 0.1.17 BY "Parrot Cart"
               NEEDS /ARCADE/starwars.zip USES usb-host dips ICON src/starwars_icon.txt FILE STARWARS.CVP README CART-README.md)
